@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FieldLog - Registros de Campo</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- html2pdf.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <i data-lucide="leaf" class="logo-icon"></i>
+                <span>FieldLog</span>
+            </div>
+            <ul class="nav-links">
+                <li class="active" data-view="dashboard">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Dashboard</span>
+                </li>
+                <li data-view="new-record">
+                    <i data-lucide="file-plus"></i>
+                    <span>Nuevo Registro</span>
+                </li>
+                <li data-view="history">
+                    <i data-lucide="history"></i>
+                    <span>Historial</span>
+                </li>
+                <li data-view="templates">
+                    <i data-lucide="settings-2"></i>
+                    <span>Plantillas</span>
+                </li>
+            </ul>
+            <div class="sync-status online" id="syncStatus">
+                <i data-lucide="wifi"></i>
+                <span>En línea</span>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Dashboard View -->
+            <section id="dashboard" class="view active-view">
+                <header class="view-header">
+                    <h1>Dashboard</h1>
+                    <p class="subtitle">Resumen de tu actividad en campo</p>
+                </header>
+                <div class="stats-grid">
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon"><i data-lucide="files"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="statTotalRecords">0</span>
+                            <span class="stat-label">Registros Totales</span>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon"><i data-lucide="clock"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="statPendingSync">0</span>
+                            <span class="stat-label">Pendientes de Sinc.</span>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-panel">
+                        <div class="stat-icon"><i data-lucide="layout-template"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-value" id="statTemplates">4</span>
+                            <span class="stat-label">Plantillas Activas</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="recent-activity glass-panel mt-6">
+                    <h2>Actividad Reciente</h2>
+                    <div class="table-responsive">
+                        <table class="data-table" id="recentRecordsTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Plantilla</th>
+                                    <th>Fecha</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentRecordsBody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- New Record View -->
+            <section id="new-record" class="view hidden-view">
+                <header class="view-header">
+                    <h1>Nuevo Registro</h1>
+                    <p class="subtitle">Selecciona una plantilla y captura datos</p>
+                </header>
+                
+                <div class="template-selector mb-6">
+                    <label for="templateSelect">Plantilla:</label>
+                    <div class="custom-select">
+                        <select id="templateSelect">
+                            <option value="" disabled selected>Seleccione una plantilla...</option>
+                            <!-- Populated by JS -->
+                        </select>
+                        <i data-lucide="chevron-down" class="select-icon"></i>
+                    </div>
+                </div>
+
+                <div class="form-container glass-panel" id="dynamicFormContainer" style="display: none;">
+                    <form id="fieldRecordForm">
+                        <div id="formFieldsArea" class="form-grid">
+                            <!-- Dynamic fields will be injected here -->
+                        </div>
+                        
+                        <div class="form-actions mt-6">
+                            <button type="button" class="btn btn-secondary" id="btnCancelRecord">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" id="btnSaveRecord">
+                                <i data-lucide="save"></i> Guardar Registro
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- History View -->
+            <section id="history" class="view hidden-view">
+                <header class="view-header flex-between">
+                    <div>
+                        <h1>Historial de Registros</h1>
+                        <p class="subtitle">Gestiona y exporta tus datos</p>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-outline" id="btnExportCSV">
+                            <i data-lucide="download"></i> Exportar CSV
+                        </button>
+                    </div>
+                </header>
+
+                <div class="history-controls mb-4 flex-between">
+                    <div class="search-box glass-panel-light">
+                        <i data-lucide="search"></i>
+                        <input type="text" id="searchInput" placeholder="Buscar registros...">
+                    </div>
+                </div>
+
+                <div class="glass-panel">
+                    <div class="table-responsive">
+                        <table class="data-table full-width" id="historyTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Plantilla</th>
+                                    <th>Fecha</th>
+                                    <th>Ubicación</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Templates View (Placeholder for future custom templates feature) -->
+            <section id="templates" class="view hidden-view">
+                <header class="view-header">
+                    <h1>Plantillas</h1>
+                    <p class="subtitle">Gestiona las plantillas de recolección (Visualización)</p>
+                </header>
+                <div class="templates-grid" id="templatesGrid">
+                    <!-- Populated by JS -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Record Detail Modal -->
+    <div class="modal-overlay hidden" id="recordModal">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h2>Detalle del Registro</h2>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="btn-icon" id="btnExportPDF" title="Descargar PDF"><i data-lucide="file-down"></i></button>
+                    <button class="btn-icon" id="btnPrintRecord" title="Imprimir Registro"><i data-lucide="printer"></i></button>
+                    <button class="btn-icon" id="btnCloseModal" title="Cerrar"><i data-lucide="x"></i></button>
+                </div>
+            </div>
+            <div class="modal-body" id="modalRecordDetails">
+                <!-- Injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
